@@ -16,7 +16,8 @@
 -- OBJETOS NUEVOS DE LA TERCERA ENTREGA:
 --   Funciones:      fn_calcular_edad, fn_mesa_disponible
 --   Procedimientos: sp_cancelar_reserva, sp_reservas_por_evento
---   Triggers:       trg_mesa_bu, trg_reserva_bd
+--   Triggers:       trg_mesa_bu, trg_reserva_bd, trg_evento_bu
+--   CHECK:          chk_evento_hora_inicio, chk_evento_hora_fin (horas del día)
 -- =============================================================================
 
 -- Fuerza UTF-8 para que tildes y eñes se guarden bien (comentarios y mensajes).
@@ -88,7 +89,9 @@ CREATE TABLE EVENTO (
     descripcion TEXT NULL
         COMMENT 'Descripción detallada, artistas invitados o notas del evento (Opcional)',
     CONSTRAINT pk_evento PRIMARY KEY (id_evento),
-    CONSTRAINT chk_evento_horas CHECK (hora_fin <> hora_inicio)
+    CONSTRAINT chk_evento_horas CHECK (hora_fin <> hora_inicio),
+    CONSTRAINT chk_evento_hora_inicio CHECK (hora_inicio >= '00:00:00' AND hora_inicio < '24:00:00'),
+    CONSTRAINT chk_evento_hora_fin CHECK (hora_fin >= '00:00:00' AND hora_fin < '24:00:00')
 ) ENGINE=InnoDB
   COMMENT='Contiene el catálogo de eventos programados con sus fechas y horarios';
 
@@ -419,6 +422,51 @@ BEGIN
        ) THEN
         SIGNAL SQLSTATE '45000'
             SET MESSAGE_TEXT = 'La nueva capacidad es menor que una reserva activa de la mesa';
+    END IF;
+END//
+
+-- Reglas del evento: si se cambia la fecha o el horario de un evento, el
+-- nuevo horario no puede dejar una mesa con reservas activas cruzadas ni
+-- reservas solicitadas después del nuevo inicio.
+CREATE TRIGGER trg_evento_bu BEFORE UPDATE ON EVENTO
+FOR EACH ROW
+BEGIN
+    DECLARE v_inicio DATETIME;
+    DECLARE v_fin DATETIME;
+
+    IF NEW.fecha <> OLD.fecha OR NEW.hora_inicio <> OLD.hora_inicio
+       OR NEW.hora_fin <> OLD.hora_fin THEN
+
+        SET v_inicio = TIMESTAMP(NEW.fecha, NEW.hora_inicio);
+        SET v_fin = TIMESTAMP(IF(NEW.hora_fin < NEW.hora_inicio,
+                                 NEW.fecha + INTERVAL 1 DAY, NEW.fecha), NEW.hora_fin);
+
+        IF EXISTS (
+            SELECT 1 FROM RESERVA r
+             WHERE r.id_evento = NEW.id_evento
+               AND r.estado <> 'Cancelada'
+               AND r.fecha_hora_solicitud > v_inicio
+        ) THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'Hay reservas solicitadas después del nuevo inicio del evento';
+        END IF;
+
+        IF EXISTS (
+            SELECT 1
+              FROM RESERVA r
+              JOIN RESERVA r2 ON r2.id_mesa = r.id_mesa
+                             AND r2.id_evento <> r.id_evento
+                             AND r2.estado <> 'Cancelada'
+              JOIN EVENTO e2 ON e2.id_evento = r2.id_evento
+             WHERE r.id_evento = NEW.id_evento
+               AND r.estado <> 'Cancelada'
+               AND TIMESTAMP(e2.fecha, e2.hora_inicio) < v_fin
+               AND v_inicio < TIMESTAMP(IF(e2.hora_fin < e2.hora_inicio,
+                                           e2.fecha + INTERVAL 1 DAY, e2.fecha), e2.hora_fin)
+        ) THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'Con el nuevo horario, una mesa quedaría con reservas cruzadas';
+        END IF;
     END IF;
 END//
 

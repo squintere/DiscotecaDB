@@ -94,3 +94,12 @@ UPDATE MESA SET capacidad = 8 WHERE id_mesa = 10;
 
 -- P24. Poner fuera de servicio la mesa 1, que no tiene reservas. -> SE ACTUALIZA
 UPDATE MESA SET estado_operativo = 'Fuera de servicio' WHERE id_mesa = 1;
+
+-- P25. Mover Noche Crossover (mesa 8 reservada) al 4 dic 22:00, donde la mesa 8 ya está en Noche Retro. -> RECHAZADA (trg_evento_bu)
+UPDATE EVENTO SET fecha = '2026-12-04', hora_inicio = '22:00:00', hora_fin = '02:00:00' WHERE id_evento = 4;
+
+-- P26. Evento de 25:00 a 30:00. -> RECHAZADA (chk_evento_hora_inicio / chk_evento_hora_fin)
+INSERT INTO EVENTO (nombre, fecha, hora_inicio, hora_fin) VALUES ('Prueba', '2027-02-01', '25:00:00', '30:00:00');
+
+-- P27. Mover Reggaetón Clásico (solo tiene una reserva cancelada) al 22 ene. -> SE ACTUALIZA
+UPDATE EVENTO SET fecha = '2027-01-22' WHERE id_evento = 6;

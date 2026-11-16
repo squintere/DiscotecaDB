@@ -293,18 +293,19 @@ class PestanaCRUD(ttk.Frame):
 
     # ---------------- CRUD ----------------
     def cargar(self):
-        filtro = self.txt_buscar.get().strip()
-        sql, params = self.sql_listado, ()
-        if filtro:
-            condicion = " OR ".join(f"CAST({c} AS CHAR) LIKE %s" for c in self.columnas_busqueda)
-            # Con parámetros, el conector interpreta '%' como marcador: se escapa como '%%'
-            sql = f"SELECT * FROM ({self.sql_listado.replace('%', '%%')}) t WHERE {condicion}"
-            params = tuple(f"%{filtro}%" for _ in self.columnas_busqueda)
+        # Se ejecuta la consulta completa y el filtro del buscador se aplica en
+        # Python sobre los valores mostrados. Así la consulta no lleva
+        # parámetros y los formatos de fecha ('%d/%m/%Y') no se alteran.
         try:
-            columnas, filas = self.app.db.consultar(sql, params)
+            columnas, filas = self.app.db.consultar(self.sql_listado)
         except MySQLError as e:
             messagebox.showerror("Error al consultar", mensaje_error(e))
             return
+        filtro = self.txt_buscar.get().strip().lower()
+        if filtro:
+            indices = [columnas.index(c) for c in self.columnas_busqueda if c in columnas]
+            filas = [f for f in filas
+                     if any(filtro in str(f[i]).lower() for i in indices if f[i] is not None)]
         llenar_tabla(self.tree, columnas, filas)
         self.lbl_total.config(text=f"{len(filas)} registro(s)")
 
@@ -409,7 +410,7 @@ class PestanaReservas(PestanaCRUD):
               JOIN EMPLEADO em ON em.id_empleado = r.id_empleado
              ORDER BY r.id_reserva"""
         super().__init__(padre, app, "RESERVA", "id_reserva", campos, sql,
-                         ["cliente", "evento", "estado", "mesa", "empleado"],
+                         ["cliente", "evento", "fecha_evento", "estado", "mesa", "empleado"],
                          "Reservas")
         ttk.Button(self.botones_extra, text="Cancelar reserva (sp_cancelar_reserva)",
                    command=self.cancelar).pack(side="left", padx=2)
