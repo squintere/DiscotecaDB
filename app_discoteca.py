@@ -58,6 +58,9 @@ class BaseDatos:
             filas = cur.fetchall()
             self.conn.commit()  # cierra la transacción de lectura (ver datos nuevos)
             return columnas, filas
+        except MySQLError:
+            self.conn.rollback()
+            raise
         finally:
             cur.close()
 
@@ -307,6 +310,12 @@ class PestanaCRUD(ttk.Frame):
             filas = [f for f in filas
                      if any(filtro in str(f[i]).lower() for i in indices if f[i] is not None)]
         llenar_tabla(self.tree, columnas, filas)
+        if self.id_actual is not None:
+            for item in self.tree.get_children():
+                if str(self.tree.item(item, "values")[0]) == str(self.id_actual):
+                    self.tree.selection_set(item)
+                    self.tree.focus(item)
+                    break
         self.lbl_total.config(text=f"{len(filas)} registro(s)")
 
     def _ver_todos(self):
@@ -319,9 +328,14 @@ class PestanaCRUD(ttk.Frame):
             return
         id_registro = self.tree.item(sel[0], "values")[0]
         columnas = ", ".join(c.columna for c in self.campos)
-        _, filas = self.app.db.consultar(
-            f"SELECT {columnas} FROM {self.tabla} WHERE {self.pk} = %s", (id_registro,))
+        try:
+            _, filas = self.app.db.consultar(
+                f"SELECT {columnas} FROM {self.tabla} WHERE {self.pk} = %s", (id_registro,))
+        except MySQLError as e:
+            messagebox.showerror("Error al consultar", mensaje_error(e))
+            return
         if not filas:
+            self.limpiar()
             return
         self.id_actual = int(id_registro)
         self.lbl_id.config(text=str(self.id_actual))
@@ -578,7 +592,8 @@ class DialogoConexion(tk.Toplevel):
         self.grab_set()
 
     def _aceptar(self):
-        cfg = {k: e.get().strip() for k, e in self.campos.items()}
+        cfg = {k: e.get() if k == "password" else e.get().strip()
+               for k, e in self.campos.items()}
         try:
             cfg["port"] = int(cfg["port"])
         except ValueError:

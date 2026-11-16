@@ -103,3 +103,18 @@ INSERT INTO EVENTO (nombre, fecha, hora_inicio, hora_fin) VALUES ('Prueba', '202
 
 -- P27. Mover Reggaetón Clásico (solo tiene una reserva cancelada) al 22 ene. -> SE ACTUALIZA
 UPDATE EVENTO SET fecha = '2027-01-22' WHERE id_evento = 6;
+
+-- P28. Disponibilidad de una mesa inexistente. -> DEVUELVE 0
+SELECT fn_mesa_disponible(999, 1, NULL) AS mesa_inexistente;
+
+-- P29. Disponibilidad para un evento inexistente. -> DEVUELVE 0
+SELECT fn_mesa_disponible(1, 999, NULL) AS evento_inexistente;
+
+-- P30. Disponibilidad de la mesa 9, fuera de servicio. -> DEVUELVE 0
+SELECT fn_mesa_disponible(9, 1, NULL) AS mesa_fuera_de_servicio;
+
+-- P31. Cambiar el identificador de una reserva activa sin cambiar su asignación. -> SE ACTUALIZA
+UPDATE RESERVA SET id_reserva = 30 WHERE id_reserva = 3;
+
+-- P32. Cambiar simultáneamente el identificador y el horario de Noche Crossover creando un cruce. -> RECHAZADA
+UPDATE EVENTO SET id_evento = 40, fecha = '2026-12-04', hora_inicio = '22:00:00', hora_fin = '02:00:00' WHERE id_evento = 4;

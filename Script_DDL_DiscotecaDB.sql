@@ -184,7 +184,8 @@ END//
 
 -- fn_mesa_disponible: devuelve 1 si la mesa no tiene ninguna reserva activa
 -- (Pendiente o Confirmada) en el evento indicado ni en otro evento cuyo
--- horario se cruce; devuelve 0 en caso contrario. p_id_reserva_excluir
+-- horario se cruce; devuelve 0 si no existe, está fuera de servicio, el
+-- evento no existe o hay un cruce. p_id_reserva_excluir
 -- permite ignorar la propia reserva cuando se está modificando (NULL si es
 -- una reserva nueva).
 CREATE FUNCTION fn_mesa_disponible (
@@ -195,10 +196,16 @@ CREATE FUNCTION fn_mesa_disponible (
 RETURNS TINYINT
 NOT DETERMINISTIC
 READS SQL DATA
-COMMENT 'Indica si una mesa está libre para un evento (1 = disponible, 0 = ocupada)'
+COMMENT 'Indica si una mesa activa está libre para un evento existente (1 = sí, 0 = no)'
 BEGIN
     DECLARE v_inicio DATETIME;
     DECLARE v_fin DATETIME;
+
+    IF NOT EXISTS (SELECT 1 FROM MESA
+                    WHERE id_mesa = p_id_mesa AND estado_operativo = 'Activa')
+       OR NOT EXISTS (SELECT 1 FROM EVENTO WHERE id_evento = p_id_evento) THEN
+        RETURN 0;
+    END IF;
 
     -- Inicio y fin reales del evento. Si hora_fin < hora_inicio, el evento
     -- termina al día siguiente (por ejemplo, de 22:00 a 03:00).
@@ -374,7 +381,7 @@ END//
 CREATE TRIGGER trg_reserva_bu BEFORE UPDATE ON RESERVA
 FOR EACH ROW
 BEGIN
-    CALL sp_validar_reserva(NEW.id_reserva, NEW.id_evento, NEW.id_mesa,
+    CALL sp_validar_reserva(OLD.id_reserva, NEW.id_evento, NEW.id_mesa,
                             NEW.numero_personas, NEW.estado, NEW.fecha_hora_solicitud);
 END//
 
@@ -443,7 +450,7 @@ BEGIN
 
         IF EXISTS (
             SELECT 1 FROM RESERVA r
-             WHERE r.id_evento = NEW.id_evento
+             WHERE r.id_evento = OLD.id_evento
                AND r.estado <> 'Cancelada'
                AND r.fecha_hora_solicitud > v_inicio
         ) THEN
@@ -458,7 +465,7 @@ BEGIN
                              AND r2.id_evento <> r.id_evento
                              AND r2.estado <> 'Cancelada'
               JOIN EVENTO e2 ON e2.id_evento = r2.id_evento
-             WHERE r.id_evento = NEW.id_evento
+             WHERE r.id_evento = OLD.id_evento
                AND r.estado <> 'Cancelada'
                AND TIMESTAMP(e2.fecha, e2.hora_inicio) < v_fin
                AND v_inicio < TIMESTAMP(IF(e2.hora_fin < e2.hora_inicio,

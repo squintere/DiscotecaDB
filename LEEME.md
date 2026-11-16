@@ -8,7 +8,7 @@
 | DiscotecaDB.mwb | Modelo de MySQL Workbench incluido; las restricciones CHECK están en el script DDL |
 | Script_DDL_DiscotecaDB.sql | Crea la base: tablas, restricciones, índices, 2 funciones, 3 procedimientos, 7 triggers y la vista |
 | Datos_DiscotecaDB.sql | Datos de ejemplo |
-| Pruebas_DiscotecaDB.sql | 27 pruebas (varias DEBEN fallar a propósito) |
+| Pruebas_DiscotecaDB.sql | 32 pruebas (varias DEBEN fallar a propósito) |
 | app_discoteca.py | Interfaz gráfica en Python + Tkinter (CRUD de las 5 tablas) |
 | Sistema_Gestion_Discoteca_Entrega3.erdplus | Diagrama E-R actualizado (fecha_hora_solicitud) |
 
