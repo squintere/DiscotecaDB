@@ -379,7 +379,7 @@ BEGIN
 END//
 
 -- Regla: una reserva Confirmada no se borra; primero debe cancelarse.
--- Así se conserva el historial de las reservas que sí se atendieron.
+-- Las reservas canceladas sí pueden borrarse; no se conserva un historial permanente.
 CREATE TRIGGER trg_reserva_bd BEFORE DELETE ON RESERVA
 FOR EACH ROW
 BEGIN
@@ -389,8 +389,8 @@ BEGIN
     END IF;
 END//
 
--- Reglas de la mesa: no se puede poner fuera de servicio ni reducir su
--- capacidad si tiene reservas activas en eventos que aún no han terminado.
+-- Reglas de la mesa: no puede ponerse fuera de servicio con reservas activas
+-- en eventos no terminados, ni reducir su capacidad por debajo de los asistentes de esas reservas.
 CREATE TRIGGER trg_mesa_bu BEFORE UPDATE ON MESA
 FOR EACH ROW
 BEGIN
